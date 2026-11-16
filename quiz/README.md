@@ -109,3 +109,53 @@ node quiz/mark-debug.js <resultCode>
 Scores 4 marks of diagnosis and 6 of repair per level (fewer attempts scores
 higher), prints a level-by-level table, names where the candidate struggled,
 and lists the final code they typed for every level.
+
+---
+
+## Debug Lab II
+
+Twelve subtle bugs, pitched at a strong Grade 9 candidate. Where Debug Lab I
+leads with errors Python reports for you, almost every program here **runs to
+completion and prints a plausible wrong answer**; the two that do crash only
+crash on particular input.
+
+| | |
+|---|---|
+| **Debug Lab II** | https://cred3cards-svg.github.io/studio/lab2/ |
+
+Three phases per level:
+
+- **Trace** — before touching anything, answer one question about what the
+  broken program *really does*, not what it was meant to do. No running it.
+- **Diagnose** — pick the error category from nine, and tap the faulty line.
+- **Repair** — fix it until hidden tests pass.
+
+Trace and diagnosis are both marked silently. Test failures show the inputs
+used and what the program printed, never the expected answer, and no test
+label states a value the candidate is supposed to work out.
+
+Coverage: comparing `input()` text against a number, `//` where `/` was meant,
+two names bound to one list, mutating a list while looping over it, `and` where
+`or` was meant in a range check, `in` matching a substring of `"SaturnMars"`,
+`0.1 + 0.2 != 0.3`, `range(len(x) - 1)` missing the last item, a `print` left
+inside the loop, a counter outside the `if` it belongs to, a `break` at loop
+level instead of under its `if`, and an average that divides by zero only when
+a house has no students.
+
+Scoring is 3 marks for the trace, 2 for the error type, 2 for the fault line
+and 5 for the repair — 12 a level, 144 in total.
+
+`lab2/template.html` plus `lab2/levels.source.js` build `lab2/index.html` via
+`node lab2/build.js`. `lab2/probes.source.js` is validation-only and never
+ships: each probe is appended to a broken program so the declared trace answer
+can be checked against what the code really does.
+
+### Marking a Debug Lab II submission
+
+```sh
+node quiz/mark-debug2.js <resultCode>
+```
+
+Result codes start `E1:` (Lab I uses `D1:`). Prints the four score lines, a
+level-by-level table, every trace question he got wrong with what he said and
+what really happens, and his final code for each level.

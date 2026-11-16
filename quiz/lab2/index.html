@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181c" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Debug Lab II">
+<title>Debug Lab II</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;600&family=Libre+Franklin:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#128027;</text></svg>">
+<style>
+/* Layout: one level per screen — diagnose phase then repair phase, fixed action bar. */
+:root{
+  --paper:#f6f5f1; --surface:#ffffff; --ink:#191f24; --ink-soft:#5a6672;
+  --rule:#dcdcd4; --accent:#58399b; --accent-soft:#ece5f8; --warn:#9a5b12;
+  --bad:#a52f2f; --good:#15715c; --focus:#58399b; --console:#131b22; --console-ink:#dce6ef;
+  --on-accent:#ffffff;
+  color-scheme:light;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#14181c; --surface:#1c2228; --ink:#e8ecf0; --ink-soft:#95a3b0;
+    --rule:#2c343c; --accent:#b9a3f0; --accent-soft:#282040; --warn:#e3a35e;
+    --bad:#f28b80; --good:#5ec9ab; --focus:#b9a3f0; --console:#0e1419; --console-ink:#dce6ef;
+    --on-accent:#0e1419;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#14181c; --surface:#1c2228; --ink:#e8ecf0; --ink-soft:#95a3b0;
+  --rule:#2c343c; --accent:#b9a3f0; --accent-soft:#282040; --warn:#e3a35e;
+  --bad:#f28b80; --good:#5ec9ab; --focus:#b9a3f0; --console:#0e1419; --console-ink:#dce6ef;
+    --on-accent:#0e1419;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-size:14px;
+  font-family:"Libre Franklin",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-text-size-adjust:100%;overflow:hidden}
+img{max-width:100%}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+:where(button,input,textarea,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+
+.screen{display:flex;flex-direction:column;height:100%;max-width:52rem;margin:0 auto;width:100%}
+.eyebrow{font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;margin:0}
+h1{font-family:Spectral,Georgia,serif;font-weight:600;font-size:clamp(1.5rem,5.5vw,2.1rem);line-height:1.15;text-wrap:balance;margin:.5rem 0 .25rem}
+.sub{color:var(--ink-soft);font-size:.95rem;margin:0 0 1.4rem}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:12px;padding:16px}
+.muted{color:var(--ink-soft);font-size:.85rem;line-height:1.6}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;background:var(--accent);
+  color:var(--on-accent);border:0;border-radius:10px;padding:.9rem 1.3rem;font-weight:600;font-size:1rem;
+  cursor:pointer;width:100%;-webkit-appearance:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+.btn + .btn{margin-top:.6rem}
+
+#intro{overflow-y:auto;padding:0 16px;padding-block:clamp(20px,5vh,44px)}
+.rules{margin:1rem 0 1.4rem;padding-left:1.1rem;color:var(--ink-soft);font-size:.9rem;line-height:1.65}
+.rules li{margin-bottom:.4rem}
+.rules b{color:var(--ink)}
+.namefield{display:block;margin:1.3rem 0 1rem}
+.namefield span{display:block;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-soft);font-weight:600;margin-bottom:.4rem}
+.namefield input{width:100%;padding:.8rem .9rem;border-radius:9px;border:1px solid var(--rule);
+  background:var(--paper);color:var(--ink);font:inherit;-webkit-appearance:none}
+
+/* ---------- lab ---------- */
+#lab{display:none}
+#lab.on{display:flex}
+header.bar{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--rule);padding:9px 14px}
+.barrow{display:flex;align-items:center;justify-content:space-between;gap:.7rem;font-size:.78rem;color:var(--ink-soft)}
+.barrow strong{color:var(--ink)}
+.clock{font-variant-numeric:tabular-nums;font-family:"JetBrains Mono",monospace}
+.track{height:3px;background:var(--rule);border-radius:2px;margin-top:8px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s ease}
+.phasepill{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;
+  padding:.15rem .6rem;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+
+main.body{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+h2.lvl{font-family:Spectral,Georgia,serif;font-size:1.2rem;margin:.5rem 0 .3rem}
+.brief{color:var(--ink-soft);font-size:.9rem;line-height:1.6;margin:0 0 1rem}
+
+.codebox{background:var(--surface);border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin-bottom:1rem}
+.cl{display:flex;align-items:flex-start;gap:.7rem;padding:.2rem .6rem;cursor:pointer;
+  font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.6;
+  border-left:3px solid transparent}
+.cl:hover{background:var(--accent-soft)}
+.cl .n{flex:none;width:1.6rem;text-align:right;color:var(--ink-soft);user-select:none;font-variant-numeric:tabular-nums}
+.cl .t{white-space:pre-wrap;word-break:break-word;min-width:0}
+.cl.sel{background:var(--accent-soft);border-left-color:var(--accent)}
+.cl.sel .n{color:var(--accent);font-weight:700}
+.codebox.static .cl{cursor:default}
+.codebox.static .cl:hover{background:transparent}
+
+.tq{font-family:Spectral,Georgia,serif;font-size:1.08rem;line-height:1.45;margin:0 0 .2rem}
+.tin{background:var(--console);color:var(--console-ink);border-radius:8px;padding:.55rem .65rem;margin:0;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:12px;line-height:1.5;white-space:pre-wrap}
+#traceAns{width:100%;padding:.8rem .9rem;border-radius:9px;border:1px solid var(--rule);
+  background:var(--surface);color:var(--ink);font-family:"JetBrains Mono",ui-monospace,monospace;
+  font-size:14px;-webkit-appearance:none}
+.lbl{font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;margin:0 0 .45rem}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.45rem;margin-bottom:1rem}
+.cat{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:.6rem .5rem;
+  cursor:pointer;text-align:left;line-height:1.3}
+.cat b{display:block;font-size:.84rem;font-weight:700}
+.cat span{display:block;font-size:.7rem;color:var(--ink-soft);margin-top:.1rem}
+.cat[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+
+textarea{width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--rule);
+  border-radius:10px;padding:.7rem .8rem;font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  font-size:12.5px;line-height:1.6;resize:vertical;-webkit-appearance:none;tab-size:4;min-height:11rem}
+
+.result{border:1px solid var(--rule);border-radius:10px;padding:.7rem .8rem;margin-bottom:.55rem;background:var(--surface)}
+.result .head{display:flex;align-items:center;gap:.5rem;font-weight:700;font-size:.85rem}
+.result .dot{width:.6rem;height:.6rem;border-radius:50%;flex:none}
+.result.pass .dot{background:var(--good)}
+.result.fail .dot{background:var(--bad)}
+.result.skip .dot{background:var(--warn)}
+.result.pass .head{color:var(--good)}
+.result.fail .head{color:var(--bad)}
+.result.skip .head{color:var(--warn)}
+.result .req{font-size:.82rem;color:var(--ink-soft);margin:.35rem 0 0;line-height:1.5}
+.result pre{background:var(--console);color:var(--console-ink);border-radius:7px;padding:.55rem .6rem;
+  font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;line-height:1.5;
+  white-space:pre-wrap;word-break:break-word;margin:.45rem 0 0;max-height:9rem;overflow:auto}
+.banner{border-radius:10px;padding:.7rem .8rem;font-size:.86rem;font-weight:600;margin-bottom:.8rem;line-height:1.5}
+.banner.ok{background:var(--accent-soft);color:var(--good)}
+.banner.no{background:var(--accent-soft);color:var(--bad)}
+
+footer.actions{border-top:1px solid var(--rule);background:var(--paper);padding:10px 14px;display:flex;gap:.4rem}
+footer.actions .btn{width:auto;flex:1;margin:0;padding:.8rem .4rem;font-size:.9rem;white-space:nowrap}
+
+#done{display:none;overflow-y:auto;padding:0 16px;padding-block:clamp(24px,6vh,56px)}
+#done.on{display:flex}
+.tick{width:3rem;height:3rem;border-radius:50%;background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center;font-size:1.5rem;margin-bottom:1rem}
+.code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.7rem;line-height:1.5;
+  background:var(--paper);border:1px solid var(--rule);border-radius:9px;padding:.7rem;
+  max-height:7rem;overflow:auto;word-break:break-all;user-select:all;-webkit-user-select:all;margin:.6rem 0 .8rem}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));
+  background:var(--ink);color:var(--paper);padding:.6rem 1rem;border-radius:999px;font-size:.85rem;
+  font-weight:600;z-index:40;max-width:calc(100vw - 32px);text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="screen" id="intro">
+  <p class="eyebrow">Cambridge IGCSE / O Level &middot; Computer Science</p>
+  <h1>Debug Lab II</h1>
+  <p class="sub">Twelve subtle bugs &middot; prepared for Riyanssh Khanduja</p>
+
+  <div class="card">
+    <p class="muted" style="margin:0"><b>These programs are not obviously broken.</b> Almost every one of them runs
+    to the end without complaining and prints an answer that looks perfectly reasonable. It is the wrong answer.
+    Two of the twelve do crash — but only on certain input, which is worse. They all come from the reaction-times
+    scenario: ages 12 to 16, houses Saturn and Mars, reaction times in seconds.</p>
+  </div>
+
+  <h2 style="font-family:Spectral,Georgia,serif;font-size:1.05rem;margin:1.4rem 0 .3rem">Each level has three phases</h2>
+  <ul class="rules">
+    <li><b>Trace.</b> Before you touch anything, answer one question about what the program <i>really does</i> — not
+      what it was meant to do. Work it through in your head, line by line. You cannot run it yet.</li>
+    <li><b>Diagnose.</b> Decide what kind of error it is, then tap the line that is wrong.</li>
+    <li><b>Repair.</b> Fix the code and run the hidden tests. You see which tests failed, the inputs they used and
+      what your program printed, but never the expected answer.</li>
+  </ul>
+  <p class="muted" style="margin:0 0 .4rem">You are never told whether a trace or a diagnosis was right. Both are
+  marked silently.</p>
+
+  <h2 style="font-family:Spectral,Georgia,serif;font-size:1.05rem;margin:1.4rem 0 .3rem">Rules</h2>
+  <ul class="rules">
+    <li>The trace question is worth as much as the repair. Guessing costs you.</li>
+    <li>Every repair is counted. Fewer attempts scores higher, so read the error before you change anything.</li>
+    <li>After 3 attempts you may skip a level, but a skipped level scores nothing for the repair.</li>
+    <li>Pasting into the editor is blocked. Type your fixes.</li>
+    <li>Change only what is broken. Rewriting the whole program is not a repair.</li>
+    <li>You are never shown your score. It goes in the report.</li>
+  </ul>
+
+  <label class="namefield" for="who"><span>Candidate name</span>
+    <input id="who" type="text" value="Riyanssh Khanduja" autocomplete="name" spellcheck="false">
+  </label>
+  <button class="btn" id="go">Start Lab II</button>
+  <p class="muted" id="resumeNote" style="text-align:center;margin-top:1rem" hidden></p>
+</div>
+
+<div class="screen" id="lab">
+  <header class="bar">
+    <div class="barrow">
+      <span><strong id="lvlNum">1</strong> of <span id="lvlTotal">10</span> &middot; <span class="phasepill" id="phase">Diagnose</span></span>
+      <span class="clock" id="clock">00:00</span>
+    </div>
+    <div class="track"><i id="fill"></i></div>
+  </header>
+
+  <main class="body" id="body">
+    <h2 class="lvl" id="lvlTitle"></h2>
+    <p class="brief" id="lvlBrief"></p>
+
+    <div id="trace">
+      <p class="lbl">Trace it in your head</p>
+      <p class="tq" id="traceQ"></p>
+      <div id="traceInWrap" hidden>
+        <p class="lbl" style="margin-top:.9rem">Input typed in</p>
+        <pre class="tin" id="traceIn"></pre>
+      </div>
+      <p class="lbl" style="margin-top:.9rem">The program</p>
+      <div class="codebox static" id="traceCode"></div>
+      <label class="lbl" for="traceAns" style="margin-top:1rem;display:block">Your answer</label>
+      <input id="traceAns" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <p class="muted" id="traceHint" style="margin:.4rem 0 0"></p>
+    </div>
+
+    <div id="diagnose">
+      <p class="lbl">1 &mdash; What kind of error is it?</p>
+      <div class="cats" id="cats"></div>
+      <p class="lbl">2 &mdash; Tap the line that is wrong</p>
+      <div class="codebox" id="codeView"></div>
+    </div>
+
+    <div id="repair" hidden>
+      <div id="banner"></div>
+      <p class="lbl">Fix the program</p>
+      <textarea id="editor" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea>
+      <p class="lbl" style="margin-top:1rem">Test results</p>
+      <div id="results"><p class="muted" style="margin:0">Press Run tests to check your fix.</p></div>
+    </div>
+  </main>
+
+  <footer class="actions">
+    <button class="btn ghost" id="backBtn" hidden>Back to code</button>
+    <button class="btn ghost" id="skipBtn" hidden>Skip level</button>
+    <button class="btn" id="mainBtn">Submit diagnosis</button>
+  </footer>
+</div>
+
+<div class="screen" id="done">
+  <div class="tick" aria-hidden="true">&#10003;</div>
+  <h1>Lab complete</h1>
+  <p class="sub" id="doneSub"></p>
+  <div class="card">
+    <p class="eyebrow">Result code</p>
+    <p class="muted" style="margin:.5rem 0 0">Send this to your teacher. It holds your diagnoses, your repairs and every
+    fix you typed.</p>
+    <div class="code" id="codeOut"></div>
+    <button class="btn" id="share">Send to Dad</button>
+    <button class="btn ghost" id="copy">Copy result code</button>
+  </div>
+  <p class="muted" style="text-align:center;margin-top:1rem">You can close this page once the code has been sent.</p>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+/* Level bank, obfuscated so the fault lines and expected values are not in page source.
+   Obfuscation, not security — a determined reader can still recover it. */
+var BANK_B64 = "KRAPDQZFF11NQFlbBgdIRlhFbAsEQk5aFwhGRBYPTBhBFUReHktDCxZHTgMMEkxAF0kBRgAVRAkHQBcQIA5MABFHWRsOQkxVFxgBRBACRwkCFl4SEwVUEAoOQwtBDVhGAQJJAUJWH0wVDQ0DREcNBQwDDR8VDV9XAUtZDAdHXwkSFgMQXklOBRZFF041O313UEcPCAsJSE5bORlvXklOCwYCD1ZDA0pXAUsQRDk6cQIHDV8SG0tECkIVTAIGBwUAW1FxCkJHDUwABUgST0tEChISWUQ9QGhcBg5fRAMASFZBPg8bLgUNREJHRApBA0pXUlcNVVBHQh5BA0pXUlUNVVRdcQJBQg0SUksNRBIVRAIVSnEQOwVbBQ4OSUwABUhuUEJxCkJHDUwEDl5XSDdDREJHDUxBQg1TFQ5eSgMXXQkPBgVTFQ4EOAwXXwUPFgVuUDhZCxACSVY9QAESHg5DTAMASB9ISw8eUB9fBQECD1YaQFwQSEl/EQxHRBhBA0NWUg5DEAcVDV1VTg1GGg5DRFNSA0w2CkxGUg9CARFHWQQEQl1AHQxfBQ9HSQNeQAEQGwUPXkBWGTAPUxhuHEkBRgMETgkRFg8IKUlIFhAIX05NQExcUg5fFg0VD0BDC1kSERlMFwoCXk5NQE5AExhFARFFAU4VG11XFxlfCxBFAU4VG11XUg5fFg0VD0BDEVldAhgNEwsTRUwADA1XABlCFkA6AU4JC0NGUFEPCwwCDQMTQllFHUtaCxADXk4cTg9GFxhZF0BddhdDC0MQSEkcUD4JHFk9DA8eUAVIAQZFFzc6QENdFxlfRj9Ldk4JA14QXkl+EA0VSAhbQh8QLzYBRg4GTwkNQBcQEARZDEIGSgkSQkxAF0tEChEOSQlBFkVXUhlMCgUCAUwSDQ1QHR9FRAMVSEwSFkJAFw8PGU4cDwUPQBcQQ1pxClNTcQJDTg9cFw5JRlg8dk4PDUhAAElwSDlFRQ0SQAEQOwVbBQ4OSUwABUgQL0d2RgoGXk5NQH5GHRlIAFhHHE48PwEQHgpPAQ5FF04VCkgSFAJfFxZHTAsEQkRBUgRYEBEOSQlBFkVXUhlMCgUCDQ0PBg1fBxhZRAACDR4ECEhRBg5JRh86UEAaQERWUFEfSEATRBgNBw8IUCpbARAGSglBFkVTBktOCw4LTBwSB14QXklPFgsCS05bQHldBgpBF0ITRR4EBw1AFwpOEAsIQ0wVC0BXAUtMCgZHSQUXC0lXAUtPHUIPQhtBD0xcC0tZDAcVSEwAEEgcUEcPBwMTD1ZDI397JiMPSEALRAIEQBdpRzYBRgEISQlDWA9GGwZIF0JaDTdRTB4DXksdSlZQAUxRTB8ALzdDEA0TTABBXw0CLgVLCxBHREwIDA1AEwVKAUoLSAJJFkRfFxgETVg7Q0xBQg1GHR9MCEJMEEwVC0BXATBEOT4JTBoEEExVF0sQRBYIWQ0NQgIdUgdICkoTRAEEEQRuHBtfDQwTBTBDI1tXAApKAUIVSA0CFkRdHEtZDQ8CFzBDTg1TBA5fBQUCBE5NQFlAEwhIRlgcDx1DWA9lGgpZRAwSQA4EEA1WHQ5eRAsTDRwTC0NGTUkBRgsJD1ZDQAEQEwhOARITD1Y6QB0cQkkBRlJFcEBDCkRcBkkXRgNHQxkMAEhAUBYBRhYCXhgSQBdpCUlECkBdD05NQENXFw8PXjk8DwIOB19AUDYBP0AJWAFDTh0cQVgeVz86AU4NA09XHkkXRhYPSEwMB0xcUgRLRBYPSEwVCl9XF0tZDQ8CXkwIDA1GGg4NCAsUWU4cTlYQGwUPXkBFAU4RA1lRGkkXPzlFdlxPURweUlsDUFVLDVxPUB9vUEcPP1JJGVxNQh0cRFsBRFJJGFw8QHBvXklDAQcDD1Y6OQ9cHQ5fFkA6ATdDDFhfUEcdSlc6cEBDDkxQFwcPXkAUTAEEQl1AHQxfBQ9LDQgIBEtXAA5DEEITRAEEEQ9PLxYBH0AOSU5bUQEQBgJZCAdFF041FUISHApAARFLDQMPBw1eGxhZRk5FTx4IB0sQSEl5BQkCXkwVCkgSBQNCCAdKXg8JDUJeUgdEFxZLDRgJB0MSEB5ECAYUDQ1BMUxGBxlDRA4OXhhBBF9dH0tEEEIGQwhBA0lWAUtMRA4GWQlBMUxGBxlDRBETWAgEDFkcUEcPBwMTD1ZDMGh0NzloKiEiD0BDDkRcF0kXP1A6AU4CDUlXUFEPBQ4LchgID0hBUlYNP1JJHlxNQh0cR1sBRFJJGVw8PkNBEx9YFgw4WQUMB14ST0tMCA44WQUMB15uHBhMEBcVQzMVC0BXAUVMFBICQwhJUgMLQkJxChIVRAIVSnEQMwdBRBETWAgEDFlBSDcPSEILSAJJA0FeLR9ECQcUBEU9DF1AGwVZTD5Ffg0VF19cUhhZEQYCQxgSWHEQXktBAQxPXg0VF19cLR9ECQcUBEVDTg9GAApOAUBdVk4QQBcQJQNMEEIJWAEDB18SFgRIF0IOWUwREERcBktLCxBHbAANQl5GBw9IChYUEk5NQERcUFEPRk5FTA8CB11GUFF2RlZFcEBDCkRcBkkXRgNHQxkMAEhAUBYBRhYCXhgSQBdpCUlECkBdD05NQENXFw8PXjk8DwIOB19AUDYBP0APTB9DTg9zHgcNFxYSSQkPFl4IUlgPOU48DwQAEQ8eUDhMEBcVQ0wSFlhWFwVZF1hHGU48PwEQHgpPAQ5FF04VCkgSAQhFCw0LDQAIEVkSHx5eEEIUWQ0YQkxGUlgNEwoOQQlBFkVXUjhMEBcVQ0wNC15GUgxfCxUUDRgOQhkQDzZQSBlFRAhDWBkeUB9EEA4CD1ZDMEhfHR1ECgVHWQQEQl5eHRwNCwwCXk5NQE9AGw5LRlhFaQkNB1lXAUtIEgcVVEwTB0xRBgJCCkITRAEEQkxQHR1IRFJJFFxBBF9dH0tZDAdHQQUSFgMQXklOBRZFF04iLWNmICRhRk5FQQUPBw8IKVkBUD9LDw8OBkgQSElZDQ8CXkxcQnYCXFkdSEJXA1VUTg0CXFIUSEJXA19RP3FcFARfRBZHRAJBFkRfFxgXOAxHDUxBC0sSBksTRFJJFFxbPkMSUksNREJHDRgID0hBXBlICQ0RSEQVS3FcAhlEChZPcU4zB0BTGwVECgVdcU5NQkFXHENZDQ8CXkVNQllbHw5eTUBLDxgTA05XUFFWRhNFF04pDVoSHwpDHUIRTAAUB14SExlIRA4CSxhBC0MSBgNIRA4OXhhBA1kSBgNIRAcJSVNDTg9bHEkXRkBLDw0CAUhCBkkXP0BUDzFNQEVbHB8PXkAGDQIUD09XAElQSEATSB8VEQ8IKRAPDQxFF05DTg9cFw5JRlg8dk4PDUhAAElwSDlFRQ0SQAEQIA5ABQsJRAIGWA0AUDZwSEALTA4EDg8IUA5bARAeDRoADlhXUgpPCxQCDVxPWx0SGxgNFgcKQhoEBg1THA8NEAoCDR4EEVkSAR9MHUAaARdDC0MQSEkPSEAXTBgCCg8IKTAPP1JJH1xNQh0cS14BRFJJFFVNQh0cQVtwRk5FdlxPWx4eUlsDXVZLDVxPUx0eUlsDXVdLDVxPUB1vUDZwSEAJSAkFQBdpKUlDCwcVX048TnYQGgpeRk5FfwkMA0RcGwVKXkJVDzE8Tg9eEwlICEBdDx8AD0gSAhlCAxAGQEBBFkVAFw4NEgMLWAkSQkxQHR1IRFJJFFxDH3BPXhAPDQZFF1lNQFlbBgdIRlhFew0NC0lTBgJCCkITRQ0VQkNXBA5fRAQOXwkSQAEQEBlEAQRFF04qB0hCAUtMFwkOQwtBF0NGGwcNEAoCDQ0GBw1bAUtLFg0KDV1TQlldUlobSEITRQkPQkxREQ5dEBFHRBhPQAEQEQpZRlhFbiMsMmxgN0kBRg4OQwlDWHYAL0cPBw0DSE5bQExVF0sQRAsJWUQIDF1HBkNxRicJWQkTQkxVF1ENOEBOBDAPFUVbHg4NBQUCDVBBUx8SEwVJRAMASExfQhwESDdDREJHDRwTC0NGWjcPJQUCDQEUEVkSEA4NAhAIQExQUA1GHUscUj5FBDAPQg0SUgpKAUJaDQUPFgVbHBtYEEo7DykPFkhAUgpKAVhHcU5IS3FcAhlEChZPcU4gBUgSEwhOARITSAhbPg8eUgpKAUtFAU4VEExRF0kXH0AWD1ZDMFhcUgJZRAMJSUwEDFlXAEsUSkIwRQ0VQkldFxgNDRZHXR4IDFkSEw1ZARBHWQQAFhIQXklECkBdD1U9DA8eUApOBwcXWU5bOQ9TFQ4NBQEESBwVB0kIUlIPSEAGSglBA05RFxtZAQZHFE5NQExREQ5dEAcDF0xYQAEQEwhOARITSAhBWw8eUFIPOU5FRQUPFg8IUB9FAUILRAIEQkRGUhtfDQwTXk4cTg9GFxhZF0BddhdDC0MQSEkUOAxWGTAPQAEQHA5IAEBddjdDDEJXABkPOU48DwQAEQ8eUCpKAUIKWB8VQk9XUDYBP0APTB9DTg9zFQ4NBQEESBwVB0kIUloZRj86AU4NA09XHkkXRltHRB9BEEhYFwhZAQZLDRgJB0MSQ18NDRFHTA8CB11GFw8PGU4cDwUPQBcQQ19xCkBLDwIEB0kQSDB2RgwISB4TQHAeKUlFBRFFAU4gBUgSEwhOARITSAhbQhwGUDYBP0AJQhgJA14QXklsAwdHQBkSFg1QF0lwOU5FQQ0DB0EQSEkcUEIOXkwXA0FbFktLDRAUWUwVC0BXUBYBH0AOQ05bQBwFLgUcVj4JD0BDDEhXFkkXPzlFQwMEEF8QL0d2RgoGXk5NQGxVF0tAERETDQ4EQHAeKUlFBRFFAU4gBUgSEwhOARITSAhbQhwAUDZwSEALTA4EDg8IUFoaRAsUDR4ECEhRBg5JSEJWH0wIEQ1TEQhIFBYCSU4cP1AeCUlEAEBdG0BDFkRGHg4PXkAvQhkSBw1cEwZIF0ITRQ0VQkNXExlBHUIKTBgCCg8eUAlfDQcBD1ZDKUhXAhgNBREMRAIGQlhcBgJBRBYPSEwJDVhBF0tEF0I0TBgUEEMSHRkNKQMVXkJDTg9REx8PXkAkYiExI393UEcPCAsJSE5bOR9vXklOCwYCD1ZDCkJHAQ4NWUIOQxwUFgVuUC5DEAcVDQQOF15XSEtxRks7QxsJC0FXUgNCERECDQIOFg1bHEtxRjEGWRkTDGBTABhxRlg7Q0xBQg1CAAJDEEo7DyUPFExeGw8NDA0SXgk9QARuHEsNREIPQhkSBw0PUgJDFBcTBTBDJ0NGFxkNDA0SXglbQnEQWzdDFBAOQxhJPg96HR5eAUIGTg8EEllXFlFxRk5HRQMUEUgbUEcPEBAGTglDWFYQA0kXRjASQ0wIFg1THA8NAQwTSB5BF19cXEt6DAMTDQgOB14SGx8NFBAOQxhBA0tGFxkNEAoGWVNDTg9bHEkXRhcVQzAPQAEQEwhOARITD1Y6QEVdBxhIRAMETgkRFkhWSEtYFgxFAU4JDVhBF0tMBwECXRgEBg1HAAUPSEAGTg8EEllXFlENERAJD0BDA05RFxtZAQZHWB4PQAEQBxlDRj9LDwQIDFkQSElZDAdHQQUPBw1bBktdFgsJWR9DHwEQBg5eEBFFFzcaQERcUFEPERAJcQIyA1lHAAVxCkBLDwIEB0kQSDB2RgwISB4TQHAeKUlFBRFFAU4oDFtTHgJJRAoIWB8EQHAeKUlFBRFFAU4pDVhBF0tMBwECXRgEBhcSIQpZERAJDzE8Tg9eEwlICEBdDxkTDA1bAUtDCxZHTEwJDVhBF0cNFw1HRBhBC14SAA5HAQETSAhBAEhUHRlIRDEGWRkTDA1bAUtMBwECXRgEBg9PXhAPDQxFF04yA1lHAAVxCkBLDwIEB0kQSDB2RgwISB4TQHAeKUlFBRFFAU4pDVhBF0tMBwECXRgEBhcSIQpZERAJDzFNOQ9cHR9FBRFFAU4oDFtTHgJJRAoIWB8EQHBvXklBBQACQU5bQH5TBh5fCkIOXkwXA0FbFktLDRAUWUwVC0BXUBYBH0AOQ05bQGBTABhxCkBLDwIEB0kQSDB2RgwISB4TQHAeKUlFBRFFAU4pDVhBF0tMBwECXRgEBhcSPwpfF0A6ATdDDEJGGgpeRk5FZAIXA0FbFktFCxcUSE48PwEQHgpPAQ5FF04sA19BUgJeRBQGQQUFQktbABhZRBYOQAlDH3BPXhAPDQZFF1tNQFlbBgdIRlhFbEwVDVlTHktZDAMTDR4EBFhBFxgNEA1HSB0UA0EQXklPFgsCS05bQGxWFhgNEAoCDRgWDQ1AFwpOEAsIQ0wVC0BXAUtMCgZHTgQEAUZBUhxFARYPSB5BFkVXC0tOCw8CDRgOQkhKEwhZCBtHHUJSTA8eUAhMEEBdDy0zK3l6UEcPCAsJSE5bORhvXklOCwYCD1ZDFkRfFxgNWUI8HUJQTg0CXFlwOAwTQhgADg0PUltxCgQIX0wIQkRcUhlMCgUCBQAEDAVGGwZIF0tOFzAPQg0SUh9CEAMLDUdcQllbHw5ePws6cQIIBA1GHR9MCEJaEExRTB4ILgUNREJHXR4IDFkaLkl5CxYGQUwIEQ1XCgpOEA4eDVxPUXEQWzdDAQ4USFY9DA0SUktdFgsJWUQ9QHldBgpBRAsUDQIOFg0CXFgXOEBLDRgOFkxeW0kBRhYVTA8EQBdJUBoPXkAjQgkSQkRGUhhMHUITRQlBFkJGEwcNDRFHSBQAAVleC0sdSlFYDS0PEVpXAEtUARFHQh5BDEIcUEcPDQxFF05DTg9TEQhIFBZFFzdDDEIQXklDRj9LDwQIDFkQSElUARFHQh5BDEIQD0cPEAcUWR9DWHZJUAJDRlhFD0BDDEhXFkkXPzlFQwMEEF8QL0d2RgoGXk5NQEhKEwhZCBtFcDFNQEFTEA5BRlhFHUJQQgYSQkUfRBEPQhkNBg1QF0tZFgcGWQkFQkxBUlsDV0AaARdDC0MQSEkPSEAXTBgCCg8IKTAPP1JJHEBBUgMAL0kBRjlXA15UTg0CXFsYOUA6cEBDDEhXFkkXPzlFQwMEEF8QL0d2RgoGXk5NQEhKEwhZCBtFcDFNQEFTEA5BRlhFXg0MBw1CAARKFgMKAUxRTB8HUkANVExXGEwADl5dUghCCQcUDRgOQh0cQUlQOR9LVk4IBg8ISkcPEAsTQQlDWA9mGg4NCw4DSB8VQl5GBw9IChZFAU4DEERXFEkXRiQOQwgSQllaF0tBBRAASB8VQkxVF0tECkITRQlBDkRBBkUPSEAETBhDWA97PC9oPEBLDwAIDEgQSDAeOU5FTgMFBw8IUApKARFHEEw6Ux8eUloeSEJWGzE9DEJeFg5eEEJaDQ0GB15pQjZxCgQIX0wIQkRcUhlMCgUCBQAEDAVTFQ5eTUJKDV1IWHFcUksNRAsBDQ0GB15pGzYNWkIIQQgEEVkILgUNREJHDUxBQkJeFg5eEEJaDQ0GB15pGzZxChIVRAIVSnEQPQdJARETFzBDTg1dHg9IFxZOD0BDFl9TEQ4PXhlFXE5bQHpaEx8NChcKTwkTQkldFxgNDRZHXR4IDFkNUEcPDQxFF05DTg9TEQhIFBZFFzdDUx4QL0cPDAsJWU5bQEwSHB5ABgcVDxFNQFlXAR9eRlg8Vk4IDA8IUEkBRgwCSAhDWHZpUAVCARAVDzFNOQ9aExgPSEAoQQgEEVkIUlobRj86AU4NA09XHkkXRhYPSEwNA19VFxhZRAMASEwIDA1GGg4NCAsUWU4cTlYQGwUPXkBFAU4RA1lRGkkXPzlFdl1TTg0DQUcNVVQ6D0BDORwGXkscVk5HHF9NQhwHL0lwOU5FQwkEBg8IKTAPCg0CXx5DPwFpUANMF0BLDyMNBkhBBlENVVdFcDFNQEFTEA5BRlhFXg0MBw1CAARKFgMKAUwHDVhAUgpKARFHWgUVCg1GGg4NCAMVSgkSFg1dHA4NCAMUWU4cP1AeCUlEAEBdFEBDFkRGHg4PXkA1SBwOEFlbHAwNEA0IDQMHFkhcUEcPBhAOSApDWA9mHR9MCBFHWQQEQn5TBh5fCkIVSA0CFkRdHEtZDQ8CXkwADEkSAA5dCxATXkwVCkgSBgRZBQ5HQgICBwESEx8NEAoCDQkPBgMQXklOBRZFF04iLWNmICRhRk5FQQUPBw8IKVxwSEAEQggEQBcQGgRYFwcUDVFBOXEQIQpZERAJcU5NQnEQPwpfFz5FAUw9QH5TBh5fCj5FcDAPFkRfFxgNWUI8HUJTUgESQkUYVE5HHUJSUnBuHBhMEBcVQzMVDVlTHksQRFI7QwoOEA1bUgJDRBAGQwsESkFXHENFCxcUSB9ISxduHEsNREIOS0wJDVhBFxh2DT9HEFFBPg9hEx9YFgw7D1Y9DA0SUksNREJHXg0VF19cLR9CEAMLDUdcQllbHw5ePws6cQJBQg0SAhlEChZPcU4yA1lHAAUNEA0TTABbPg8eUhhMEBcVQzMVDVlTHkIPSEATXw0CBw8ICUlcRlhFZQMWQkBTHBINCAsJSB9BBkJXAUtZDAsUDRwTDUpAEwYNFBAOQxheQAEQGwUPXkBFAU4AAU5XAh8PXjlFHk48Tg9aGwVZRlhFTEwPF0BQFxkPGU5FWQkSFl4QSDBWRgsJD1ZDQAEQHA5IAEBddjdDDEJXABkPOU48Dw8OF0NGUEcPNwMTWB4PQlldBgpBRk5WcEA6QENHH0kBVExScDFNQEFTEA5BRlhFQgIEQkFbHA4NCwwLVEBBEUVdBQJDA0ITRQlBBERcGxhFAQZHWQMVA0EQD0dWRgsJD1ZDQAEQAgpZBwpFFzc6QHYCXFkdSEJXA1lRTg0CXFgdOUBLDzdRTBwHXksdSlpXAUxRTB8HL0lwOU5FQwkEBg8IKTAPCg0CXx5DPwFpUAhCEQwTD0BDMUxGBxlDRBYIWQ0NQAEDL0d2RgwSQE5NUgMGLzYBRg4GTwkNQBcQAQpAAUIXXwMGEExfXktJDQQBSB4EDFkSBgJAARFFUDEcTlYQGw8PXlNXAU4VC1leF0kXRiEIWAIVC0NVUh9FAUIQXwMPBQ1BBh5JAQwTXk5NQE9AGw5LRlhFbBoEEExVFxgNEAoCDR4EA05GGwRDRBYOQAkSQkJUUh9FAUI0TBgUEEMSAR9YAAcJWR9BDUNeC0UPSEAETBhDWA9xPSV5Ni0rD0BDDkRcF0kXP1o6AU4CDUlXUFEPDA0SXgkSQhASKTcPNwMTWB4PPg8eUjcPKQMVXjBDTg1uUDhMEBcVQzBDP3FcBgJAARFHEEw6UgMAQkcNVExSHUBBUgMBQjZxChYIWQ0NQhASQjdDBw0SQxhBXw0CLgVLCxBHREwIDA1AEwVKAUoLSAJJCkJHAQ5eTUtdcQJBQg0SGw0NDA0SXgkSOURvUlYQRD5Ffg0VF19cLkkXOAxHDUxBQg0SUh9CEAMLDUdcQllbHw5ePws6cQJBQg0SEQRYChZHBlFBU3FcAhlEChZPcU4yA1lHAAUNBRQCXw0GBxduUEcNEA0TTABBTQ1RHR5DEEtFAU4VEExRF0kXH0AWD1ZDNUVTBktDEQ8FSB5BBkJXAUtZDAdHXR4OBV9TH0tJDRQOSQlBAFQNUEcPDQxFF05DTg9TEQhIFBZFFzdDUQ9vXklFDQwTD1ZDAw1cBwZPARBFUEBDFkhBBhgPXjkcDwUPQBcQUEcPCgcCSU5bOXYQHARIFhBFcEA6QENHH0kBVExVGDE8Tg9eEwlICEBdDxgJBw1fFwpDRA0BDRgJBw1hEx9YFgxHXhgUBkhcBhgNCwwLVE4cTlYQGwUPXkBFAU4RA1lRGkkXPzlFdlxPUB0eUlsDUVJLDVxPUR1vUEcPP1JJHFxNQh0cS1sBRFJJGFw8QHBvXklDAQcDD1Y6OQ9cHQ5fFkA6ATdDDFhfUEcdSlE6cEBDDkxQFwcPXkAUTAEEQl1AHQxfBQ9LDQgIBEtXAA5DEEITRAEEEQ9PLxYBH0AOSU5bUxweUB9EEA4CD1ZDIw1BFwpfBwpHWQQAFg1VGx1IF0ISXU5NQE9AGw5LRlhFfgkAEE5aFxgNEAoCDQAIEVkSFARfRANHXwkAAVlbHQUNEAsKSEwVCkgSBxhIFkITVBwEEQ1bHEUPSEAETBhDWA9xPSV5Ni0rD0BDDkRcF0kXP1U6AU4CDUlXUFEPEAsKSB9BXw1pQkUZUU5HHUJTUAESQkUbVU5HHUJQWnBuHB9MFgUCWUxcQkteHQpZTAsJXRkVSnEQNwVZARBHTEwVC0BXUh9CRAQOQwhbQnEQW0JxCgQIWAIFQhASNApBFwc7QwoOEA1bUgJDRBAGQwsESkFXHENZDQ8CXkVIWHFcUksNRAsBDRgID0hBKQJwRF9aDRgAEEpXBlFxCkJHDUxBQg0SFARYCgZHEEw1EFhXLgUNREJHTx4EA0ZuHBtfDQwTBTBDJEJHHA8XOEBLDQoOF0NWW0kBRhYVTA8EQBdJUBoPXkA1WAJBC1kSEwVJRAcJWQkTQh0cRFoDRDUPTBhBBkJXAUtEEEIXXwUPFhIQXklECkBdD1xPVBxuHEkBRgMETgkRFg8IKUlLCxcJSVZBBExeAQ4PSEABQhkPBg1UEwdeAUBLDwoADl5XUDYBRgoOQxhDWA9GGg4NCAsJSEwIFg1CAAJDEBFFUEBDFkhBBhgPXjkcDwUPQBcQQkUbVT4JD0BDDEhXFkkXPzlFQwMEEF8QL0d2RgoGXk5NQGtdBwVJXkIzXxkEQHBvXklBBQACQU5bQEwSBgJAAUITRQ0VQkRBUgJDRBYPSEwNC15GUgJeRAQIWAIFQFAeCUlECkBdD1xPUxVuHEkBRgwCSAhDWHZpUAVCARAVDzFNOQ9aExgPSEAhQhkPBhcSJhlYAUA6cEBDDkxQFwcPXkATRQlBDkxBBktbBQ4SSEwIDA1GGg4NCAsUWUwIEQ1UHR5DAEITQgNDHwFJUAJDRlhFHUJYW3FcUEcPCgcCSU5bOXYQHARIFhBFcEA6QEVTAUkBRiQIWAIFWA10EwdeAUA6cEBDDkxQFwcPXkAGDRgID0gSBgNMEEIOXkwPDVkSGwUNEAoCDQAIEVkSGxgNCg0TDQoOF0NWUBZwGU4cDwUFQBcDQEcPEAsTQQlDWA9mGg4NDA0SXglBFURGGktDCwAISRVBC0MSGx8PSEAFXwUEBA8IUDhZCxACXkwVCl9XF0teEBcDSAIVEQESExhGF0IQRQUCCg1aHR5eAUITQkwTB11dAB8NCwxLDQ0PBg1TBA5fBQUCXkwVCkxGUgNCERECA05NQE5TBkkXRjgifyNDTg9eGwVIRlg8HF88Tg9RHQ9IRlhFRQMUEUhBUlYNPz87QxgID0hBUlYNPz87QwoOEA1bUgJDRBAGQwsESh4bSDdDREJHDQQOF15XAUVMFBICQwhJC0NCBx8FOEAiQxgEEA1aHR5eAVhHcU5IS3FcUksNRBYOQAkSTExCAg5DAEoBQQMAFgVbHBtYEEo7DykPFkhAUhlIBQETRAMPQllbHw4XRD5FBEVIPkNRGgReAQxHEEwIDF1HBkNxRjUPRA8JQkVdBxhIW0I7D0U9DFldBgpBRF9HHTAPAUJHHB8NWUJXcQIHDV8SG0tECkIVTAIGBwVeFwUFDA0SXgkSSwQILgUNREJHRApBCkJHAQ5ePws6DVFcQk5aHRhIClg7Q0xBQg0SUksNEA0TTABBSRASBgJAARE8RDE9DA0SUksNREJHTgMUDFkSWVYNVT4JXR4IDFkaLklsEgcVTAsEQktdADcPSEIERQMSB0MeUjcPDRE7D0BBFkJGEwcNS0IEQhkPFgQQXklZFgMESE5bGQ9DUFEPIQwTSB5BFkVAFw4NNwMTWB4PQl5GBw9IChYUAUwVCkhcUgpeD0IBQh5BL0xAAUUNMwoGWUwFDUhBUh9FAUIXXwMGEExfUg9CW0BLDwUPQBcQIQpZERAJcQJRTB9uHDhMEBcVQzAPUgMBLgV+BRYSXwI9DB0cRjdDKQMVXjAPQAEQEwhOARITD1Y6QEhAAARfRk5FTAJBB19AHRkPSEAOWUwCEExBGg5eRk5FTh4AEUVXAUkBRhgCXwMFC1tbAQJCCgcVXwMTQAEQFgJbDREOQgJBAFQSCA5fC0BLDwgIFERWFxgNBhtHVwkTDQ8eUBhZCxIUDRsIFkUSEwUNARAVQh5DPwEQGgJDEEBdDwMPBw1dAEtZEw1HWgMTBl4QD0cPEAcUWR9DWHZJUAJDRlhFfg0VF19cLgUdSlA7QyEAEF5uHFsDUj4Jfg0VF19cLgUdSlY7Qz8AFlhAHDdDRk5FQwkEBg8IKTAPCg0CXx5DPwFpUAVYCUBLHUJSP3AeUAdMBgcLD1ZDFkVXUgZIBQxHQgpBFkVXUjhMEBcVQ0wSFlhWFwVZF0IIQwAYQFAeCUlECkBdDz8AFlhAHDdDVExVcQIyA1lHAAVxClJJHjAPMUxGBxlDOAxXA1g9DGBTABhxCkBLDwIEB0kQSDB2RgwISB4TQHBvXklBBQACQU5bQENdEARJHUIOXkwIDA1/ExleRIDnuUwVCkgSAhlCAxAGQEwMF15GUhhZDQ4LDQoIDERBGktaDRYPQhkVQk5AExhFDQwADxE8H3A=";
+var CK = "rk-dbg-lab-2";
+function reveal(b64){
+  var bin = atob(b64), out = "";
+  for (var i = 0; i < bin.length; i++) out += String.fromCharCode(bin.charCodeAt(i) ^ CK.charCodeAt(i % CK.length));
+  return JSON.parse(decodeURIComponent(escape(out)));
+}
+var L = reveal(BANK_B64), N = L.length;
+var CATS = [
+  ["TYPE",      "Type",            "wrong kind of value"],
+  ["INDEX",     "Index / bounds",  "wrong position in a list"],
+  ["ZERO",      "Division by zero","divided by nothing"],
+  ["ARITH",     "Arithmetic",      "the sum itself is wrong"],
+  ["COMPARE",   "Comparison",      "the condition tests the wrong thing"],
+  ["REFERENCE", "Reference",       "two names, one list"],
+  ["CONTROL",   "Control flow",    "right code, wrong place or order"],
+  ["NAME",      "Name",            "a name Python does not know"],
+  ["SYNTAX",    "Syntax",          "Python cannot read the line"]
+];
+var STORE = "cs-debug-lab-v2";
+var $ = function(id){ return document.getElementById(id); };
+var S = null, pyodide = null, pyLoading = null, tick = null, toastTimer = null;
+
+var HARNESS = [
+"import sys, builtins, io, traceback",
+"",
+"def _run(user_code, feed):",
+"    out = io.StringIO()",
+"    lines = [l for l in feed.split('\\n')]",
+"    if lines and lines[-1] == '': lines.pop()",
+"    it = iter(lines)",
+"    def _input(prompt=''):",
+"        try: v = next(it)",
+"        except StopIteration:",
+"            raise EOFError('the program asked for more input than the test supplies')",
+"        out.write(str(prompt) + str(v) + '\\n')",
+"        return str(v)",
+"    steps = [0]",
+"    def _trace(frame, event, arg):",
+"        steps[0] += 1",
+"        if steps[0] > 300000:",
+"            raise RuntimeError('stopped: the program ran too long (endless loop?)')",
+"        return _trace",
+"    real_in, real_out = builtins.input, sys.stdout",
+"    builtins.input = _input",
+"    sys.stdout = out",
+"    err = ''",
+"    try:",
+"        code_obj = compile(user_code, 'program.py', 'exec')",
+"        sys.settrace(_trace)",
+"        exec(code_obj, {'__name__': '__main__'})",
+"    except SyntaxError as e:",
+"        err = 'SyntaxError: ' + (e.msg or '') + '  (line ' + str(e.lineno) + ')'",
+"    except EOFError as e:",
+"        err = 'Ran out of input: ' + str(e)",
+"    except Exception as e:",
+"        tb = traceback.extract_tb(sys.exc_info()[2])",
+"        where = ''",
+"        for f in tb:",
+"            if f.filename == 'program.py': where = '  (line ' + str(f.lineno) + ')'",
+"        err = type(e).__name__ + ': ' + str(e) + where",
+"    finally:",
+"        sys.settrace(None)",
+"        builtins.input = real_in",
+"        sys.stdout = real_out",
+"    return {'out': out.getvalue(), 'err': err}",
+""].join("\n");
+
+function ensurePy(onMsg){
+  if (pyodide) return Promise.resolve(pyodide);
+  if (pyLoading) return pyLoading;
+  onMsg && onMsg();
+  pyLoading = loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/" })
+    .then(function(py){ py.runPython(HARNESS); pyodide = py; return py; });
+  return pyLoading;
+}
+
+/* ---------- state ---------- */
+function load(){ try{ var r = localStorage.getItem(STORE); return r ? JSON.parse(r) : null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(STORE, JSON.stringify(S)); }catch(e){} }
+function fresh(name){
+  return { name: name, started: new Date().toISOString(), i: 0, phase: "trace",
+           pastes: 0, submitted: false,
+           levels: L.map(function(l){ return { id: l.id, trace: null, cat: null, line: null, attempts: 0,
+                                               passed: false, skipped: false, code: l.code }; }) };
+}
+function here(){ return S.levels[S.i]; }
+function lvl(){ return L[S.i]; }
+
+/* ---------- toast + clipboard ---------- */
+function toast(m){
+  var t = $("toast"); t.textContent = m; t.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.hidden = true; }, 2600);
+}
+function copyText(text){
+  function legacy(){
+    try{
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    }catch(e){ return false; }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    return navigator.clipboard.writeText(text).then(function(){ return true; }, function(){ return legacy(); });
+  return Promise.resolve(legacy());
+}
+
+/* ---------- rendering ---------- */
+function renderCats(){
+  var box = $("cats"); box.textContent = "";
+  CATS.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "cat";
+    b.setAttribute("aria-pressed", here().cat === c[0] ? "true" : "false");
+    var t = document.createElement("b"); t.textContent = c[1];
+    var s = document.createElement("span"); s.textContent = c[2];
+    b.appendChild(t); b.appendChild(s);
+    b.addEventListener("click", function(){ here().cat = c[0]; save(); renderCats(); });
+    box.appendChild(b);
+  });
+}
+function renderCode(){
+  var box = $("codeView"); box.textContent = ""; box.className = "codebox";
+  lvl().code.split("\n").forEach(function(text, idx){
+    var row = document.createElement("div");
+    row.className = "cl" + (here().line === idx + 1 ? " sel" : "");
+    var n = document.createElement("span"); n.className = "n"; n.textContent = idx + 1;
+    var t = document.createElement("span"); t.className = "t"; t.textContent = text || " ";
+    row.appendChild(n); row.appendChild(t);
+    row.addEventListener("click", function(){ here().line = idx + 1; save(); renderCode(); });
+    box.appendChild(row);
+  });
+}
+function renderTraceCode(){
+  var box = $("traceCode"); box.textContent = ""; box.className = "codebox static";
+  lvl().code.split("\n").forEach(function(text, idx){
+    var row = document.createElement("div"); row.className = "cl";
+    var n = document.createElement("span"); n.className = "n"; n.textContent = idx + 1;
+    var t = document.createElement("span"); t.className = "t"; t.textContent = text || " ";
+    row.appendChild(n); row.appendChild(t); box.appendChild(row);
+  });
+}
+function normAns(x){ return String(x).toLowerCase().replace(/\s+/g, " ").trim().replace(/[.!]+$/, ""); }
+function traceMatches(given, accept){
+  var g = normAns(given);
+  if (!g) return false;
+  for (var i = 0; i < accept.length; i++) if (normAns(accept[i]) === g) return true;
+  var gn = parseFloat(g.replace(/[^0-9.\-]/g, ""));
+  if (isNaN(gn)) return false;
+  for (var j = 0; j < accept.length; j++){
+    var an = parseFloat(accept[j]);
+    if (!isNaN(an) && Math.abs(an - gn) < 0.001) return true;
+  }
+  return false;
+}
+function renderHead(){
+  $("lvlNum").textContent = S.i + 1;
+  $("lvlTotal").textContent = N;
+  $("lvlTitle").textContent = "Level " + (S.i + 1) + " — " + lvl().title;
+  $("lvlBrief").textContent = lvl().brief;
+  $("phase").textContent = S.phase === "trace" ? "Trace" : S.phase === "diagnose" ? "Diagnose" : "Repair";
+  var done = S.levels.filter(function(x){ return x.passed || x.skipped; }).length;
+  $("fill").style.width = (done / N * 100) + "%";
+}
+function showPhase(){
+  renderHead();
+  var ph = S.phase;
+  $("trace").hidden = ph !== "trace";
+  $("diagnose").hidden = ph !== "diagnose";
+  $("repair").hidden = ph !== "repair";
+  $("backBtn").hidden = true;
+  $("skipBtn").hidden = ph !== "repair" || here().attempts < 3 || here().passed;
+  $("mainBtn").textContent = ph === "trace" ? "Submit answer"
+                           : ph === "diagnose" ? "Submit diagnosis"
+                           : (here().passed ? (S.i === N - 1 ? "Finish" : "Next level") : "Run tests");
+  $("mainBtn").disabled = false;
+  if (ph === "trace"){
+    $("traceQ").textContent = lvl().trace.q;
+    $("traceHint").textContent = lvl().trace.hint ? "Answer with " + lvl().trace.hint + "." : "";
+    var hasIn = !!lvl().trace.in;
+    $("traceInWrap").hidden = !hasIn;
+    if (hasIn) $("traceIn").textContent = lvl().trace.in.replace(/\n$/, "");
+    $("traceAns").value = here().trace || "";
+    renderTraceCode();
+  }
+  else if (ph === "diagnose"){ renderCats(); renderCode(); }
+  else {
+    $("editor").value = here().code;
+    if (!here().attempts){
+      $("banner").className = ""; $("banner").textContent = "";
+      $("results").textContent = "";
+      var p = document.createElement("p"); p.className = "muted"; p.style.margin = "0";
+      p.textContent = "Press Run tests to check your fix.";
+      $("results").appendChild(p);
+    }
+  }
+  $("body").scrollTop = 0;
+}
+
+/* ---------- checks ---------- */
+function numbersIn(s){ return (s.match(/-?\d+\.?\d*/g) || []).map(Number); }
+function checkNeeds(res, need){
+  for (var i = 0; i < need.length; i++){
+    var c = need[i];
+    if (c[0] === "noerr" && res.err) return "it stopped with an error";
+    if (c[0] === "num" && !numbersIn(res.out).some(function(n){ return Math.abs(n - c[1]) < 0.01; }))
+      return "a number the task asks for is missing or wrong";
+    if (c[0] === "has" && res.out.indexOf(c[1]) === -1) return "expected message not printed";
+    if (c[0] === "nothas" && res.out.indexOf(c[1]) !== -1) return "printed a message it should not have";
+    if (c[0] === "count" && res.out.split(c[1]).length - 1 !== c[2])
+      return "printed that line " + (res.out.split(c[1]).length - 1) + " times instead of " + c[2];
+  }
+  return null;
+}
+function runTests(){
+  var src = $("editor").value;
+  here().code = src; save();
+  $("mainBtn").disabled = true;
+  $("results").textContent = "";
+  var p = document.createElement("p"); p.className = "muted"; p.style.margin = "0";
+  p.textContent = "Running…"; $("results").appendChild(p);
+
+  return ensurePy(function(){ p.textContent = "Starting Python — the first run downloads it, this can take a minute."; })
+    .then(function(py){
+      here().attempts++;
+      var out = [], allPass = true;
+      lvl().tests.forEach(function(t, idx){
+        var code = src, skipped = false;
+        if (t.patch) for (var k = 0; k < t.patch.length; k++){
+          if (code.indexOf(t.patch[k][0]) === -1){ skipped = true; break; }
+          code = code.split(t.patch[k][0]).join(t.patch[k][1]);
+        }
+        if (skipped){ out.push({ state: "skip", idx: idx, label: t.label }); return; }
+        var res = py.runPython("_run")(code, t.in).toJs({ dict_converter: Object.fromEntries });
+        var why = checkNeeds(res, t.need);
+        if (why) allPass = false;
+        out.push({ state: why ? "fail" : "pass", idx: idx, label: t.label, why: why, res: res, stdin: t.in });
+      });
+      here().passed = allPass;
+      save();
+      paintResults(out, allPass);
+      return allPass;
+    })
+    .catch(function(e){
+      $("results").textContent = "";
+      var q = document.createElement("p"); q.className = "muted";
+      q.textContent = "Could not start Python: " + e.message + " — check your connection and try again.";
+      $("results").appendChild(q);
+    })
+    .then(function(){ showPhase(); });
+}
+function paintResults(out, allPass){
+  var b = $("banner");
+  b.className = "banner " + (allPass ? "ok" : "no");
+  b.textContent = allPass
+    ? "All tests pass. Attempt " + here().attempts + "."
+    : "Not fixed yet. Attempt " + here().attempts + " — read the failures below.";
+  var box = $("results"); box.textContent = "";
+  out.forEach(function(r){
+    var d = document.createElement("div");
+    d.className = "result " + r.state;
+    var h = document.createElement("div"); h.className = "head";
+    var dot = document.createElement("span"); dot.className = "dot";
+    var label = document.createElement("span");
+    label.textContent = "Test " + (r.idx + 1) + " — " +
+      (r.state === "pass" ? "passed" : r.state === "skip" ? "could not be checked" : "failed");
+    h.appendChild(dot); h.appendChild(label);
+    d.appendChild(h);
+    var req = document.createElement("p"); req.className = "req";
+    req.textContent = r.state === "skip"
+      ? "This test changes the data in your program to make sure the answer is really calculated. Your rewrite changed those lines too much to check."
+      : r.label;
+    d.appendChild(req);
+    if (r.state === "fail"){
+      var why = document.createElement("p"); why.className = "req";
+      why.textContent = "What went wrong: " + r.why + ".";
+      d.appendChild(why);
+      var pre = document.createElement("pre");
+      pre.textContent = (r.stdin ? "Input supplied:\n" + r.stdin.replace(/\n$/, "") + "\n\n" : "") +
+        "Your program printed:\n" + (r.res.out || "(nothing)") + (r.res.err ? "\n" + r.res.err : "");
+      d.appendChild(pre);
+    }
+    box.appendChild(d);
+  });
+}
+
+/* ---------- actions ---------- */
+$("mainBtn").addEventListener("click", function(){
+  if (S.phase === "trace"){
+    var a = $("traceAns").value.trim();
+    if (!a){ toast("Write what you think it does"); return; }
+    here().trace = a; S.phase = "diagnose"; save(); showPhase();
+    return;
+  }
+  if (S.phase === "diagnose"){
+    if (!here().cat){ toast("Pick what kind of error it is"); return; }
+    if (!here().line){ toast("Tap the line that is wrong"); return; }
+    S.phase = "repair"; save(); showPhase();
+    return;
+  }
+  if (here().passed){ advance(); return; }
+  runTests();
+});
+$("skipBtn").addEventListener("click", function(){
+  here().skipped = true; here().code = $("editor").value; save(); advance();
+});
+function advance(){
+  if (S.i === N - 1){ finish(); return; }
+  S.i++; S.phase = "trace"; save(); showPhase();
+}
+
+var ed = $("editor");
+ed.addEventListener("paste", function(e){
+  e.preventDefault(); S.pastes++; save();
+  toast("Pasting is off — type your fix");
+});
+ed.addEventListener("drop", function(e){ e.preventDefault(); });
+ed.addEventListener("keydown", function(e){
+  if (e.key === "Tab"){
+    e.preventDefault();
+    var s = this.selectionStart, en = this.selectionEnd;
+    this.value = this.value.slice(0, s) + "    " + this.value.slice(en);
+    this.selectionStart = this.selectionEnd = s + 4;
+  }
+});
+ed.addEventListener("input", function(){ here().code = this.value; save(); });
+
+function startClock(){
+  if (tick) clearInterval(tick);
+  tick = setInterval(function(){
+    var ms = Date.now() - new Date(S.started).getTime();
+    var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
+    $("clock").textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }, 1000);
+}
+
+$("go").addEventListener("click", function(){
+  var name = $("who").value.trim() || "Candidate";
+  if (!S || S.submitted || S.name !== name) S = fresh(name);
+  save();
+  $("intro").style.display = "none";
+  $("lab").classList.add("on");
+  startClock(); showPhase();
+  ensurePy(function(){});
+});
+
+/* ---------- finish ---------- */
+function b64(s){ return btoa(unescape(encodeURIComponent(s))).replace(/=+$/, ""); }
+function gzip64(str){
+  if (!window.CompressionStream) return Promise.resolve("E0:" + b64(str));
+  var cs = new CompressionStream("gzip"), w = cs.writable.getWriter();
+  w.write(new TextEncoder().encode(str)); w.close();
+  return new Response(cs.readable).arrayBuffer().then(function(buf){
+    var bytes = new Uint8Array(buf), bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return "E1:" + btoa(bin).replace(/=+$/, "");
+  }).catch(function(){ return "E0:" + b64(str); });
+}
+function finish(){
+  S.submitted = true; S.finished = new Date().toISOString(); save();
+  if (tick) clearInterval(tick);
+  var mins = Math.max(1, Math.round((new Date(S.finished) - new Date(S.started)) / 60000));
+  var rows = S.levels.map(function(r, i){
+    return { id: L[i].id, title: L[i].title,
+             traceQ: L[i].trace.q, traceGiven: r.trace, traceRight: L[i].trace.accept[0],
+             traceOk: !!r.trace && traceMatches(r.trace, L[i].trace.accept),
+             catGiven: r.cat, catRight: L[i].cat, catOk: r.cat === L[i].cat,
+             lineGiven: r.line, lineRight: L[i].line, lineOk: L[i].line.indexOf(r.line) !== -1,
+             attempts: r.attempts, passed: r.passed, skipped: r.skipped, code: r.code };
+  });
+  var payload = { v: 2, kind: "debuglab2", task: "Debug Lab II — reaction times",
+                  name: S.name, start: S.started, end: S.finished, mins: mins,
+                  pastes: S.pastes, rows: rows };
+  gzip64(JSON.stringify(payload)).then(function(code){
+    $("lab").classList.remove("on");
+    $("intro").style.display = "none";
+    $("done").classList.add("on");
+    var fixed = rows.filter(function(r){ return r.passed; }).length;
+    $("doneSub").textContent = S.name + " — " + N + " levels, " + fixed + " repaired, about " + mins +
+      " minute" + (mins === 1 ? "" : "s") + ".";
+    $("codeOut").textContent = code;
+    var msg = S.name + " — Debug Lab II\nResult code:\n\n" + code;
+    $("share").addEventListener("click", function(){
+      copyText(msg).then(function(ok){
+        toast(ok ? "Copied — paste it to Dad" : "Could not copy — select the code above");
+        if (navigator.share) navigator.share({ title: "Debug Lab II", text: msg }).catch(function(){});
+      });
+    });
+  });
+}
+$("copy").addEventListener("click", function(){
+  var self = this;
+  copyText($("codeOut").textContent).then(function(ok){
+    if (ok){ self.textContent = "Copied"; setTimeout(function(){ self.textContent = "Copy result code"; }, 2000); }
+    else {
+      var r = document.createRange(); r.selectNodeContents($("codeOut"));
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      self.textContent = "Selected — hold to copy";
+    }
+  });
+});
+
+/* ---------- boot ---------- */
+(function(){
+  var prev = load();
+  if (prev && !prev.submitted && prev.levels && prev.levels.length === N){
+    S = prev;
+    $("who").value = prev.name;
+    var n = $("resumeNote"); n.hidden = false;
+    n.textContent = "Lab in progress — you were on level " + (prev.i + 1) + " of " + N + ".";
+    $("go").textContent = "Resume the lab";
+  } else {
+    S = fresh("Riyanssh Khanduja");
+  }
+})();
+</script>
+</body>
+</html>
