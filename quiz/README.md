@@ -159,3 +159,67 @@ node quiz/mark-debug2.js <resultCode>
 Result codes start `E1:` (Lab I uses `D1:`). Prints the four score lines, a
 level-by-level table, every trace question he got wrong with what he said and
 what really happens, and his final code for each level.
+
+---
+
+## IB Computer Science SL — composite mock paper
+
+A 100-mark paper for the **new IB DP Computer Science course, first assessment
+May 2027**, written for a strong Grade 9 student as a stretch.
+
+| | |
+|---|---|
+| **IB CS SL mock** | https://cred3cards-svg.github.io/studio/ib/ |
+
+The questions are **original**, written in IB style — IB command terms, mark
+tariffs and markbands. Real IB past papers are copyrighted and are not
+reproduced here.
+
+### Shape
+
+| Section | Theme | Marks |
+|---|---|---|
+| A | Concepts of computer science | 40 |
+| B | Computational thinking and problem-solving | 45 |
+| C | Case study | 15 |
+
+59 marks are auto-marked (multiple choice, numeric, short answer, two
+programming questions run against hidden tests) and 41 are examiner-marked
+extended response. Programming is in Python, run in the browser via Pyodide.
+
+Content covered: fetch-decode-execute registers, two's complement and
+hexadecimal, Boolean simplification, cache and virtual memory, the TCP/IP
+stack, subnetting, circuit vs packet switching, normalisation to 3NF, trace
+tables, Big-O, bubble sort state, a dictionary-aggregation function, a
+recursive function, evaluating linear vs binary search, and a case study on
+cloud migration, data protection for minors, and whether to deploy a machine
+learning model trained on 650 records.
+
+The candidate is never shown a mark. Programming test failures show the call
+and the returned value, never the expected answer.
+
+`ib/template.html` plus `ib/questions.source.js` build `ib/index.html` via
+`node ib/build.js`, which also shuffles every multiple-choice option so the
+key is never positional. `node ib/validate.js` checks the paper totals 100,
+that each reference solution in `ib/reference-solutions.js` passes its tests,
+that the starter code does not, and that plausible wrong solutions are caught.
+
+### Marking
+
+```sh
+node quiz/mark-ib.js <resultCode>
+```
+
+Result codes start `I1:`. Prints the auto-marked score part by part with the
+correct answer for anything dropped, then every written answer beside its
+markscheme for the remaining 41 marks.
+
+### Syllabus caveats
+
+Checked against IB's published course updates: two papers at SL, each 1h15 and
+worth 35%, with the internal assessment at 30%, and the old Paper 3 and Options
+absorbed into the core. **This paper is a composite covering both themes in one
+sitting — it is not a replica of a single real paper.** Two details could not be
+confirmed from IB's own site: the exact mark totals of the real papers, and
+whether *A4 Machine learning* is core or HL-only. Machine learning appears only
+in Q15(c); drop that part if his school places it at HL.
