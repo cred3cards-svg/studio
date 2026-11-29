@@ -223,3 +223,55 @@ sitting — it is not a replica of a single real paper.** Two details could not 
 confirmed from IB's own site: the exact mark totals of the real papers, and
 whether *A4 Machine learning* is core or HL-only. Machine learning appears only
 in Q15(c); drop that part if his school places it at HL.
+
+---
+
+## Cambridge Grade 9 midterm (0478)
+
+A 100-mark paper pitched at where he actually is: **term 1 of Grade 9**,
+covering Chapter 7 up to 7.5 and Chapter 8 up to 8.2 — the same scope as the
+original first-semester MCQ paper.
+
+| | |
+|---|---|
+| **Grade 9 midterm** | https://cred3cards-svg.github.io/studio/g9/ |
+
+| Section | Content | Marks |
+|---|---|---|
+| A | Algorithms, design and testing | 45 |
+| B | Programming concepts | 30 |
+| C | Arrays and lists | 25 |
+
+73 marks are auto-marked and 27 are examiner-marked — a much higher objective
+share than the IB paper, which suits this level.
+
+Covers: the program development life cycle, decomposition into inputs,
+processes and outputs, flowchart symbols and tracing, writing a validated
+algorithm, a trace table, validation versus verification, normal/abnormal/
+boundary test data, data types, operator precedence (including the
+right-associative `**`), nested selection, loop choice and iteration counts,
+string handling, totalling and counting, filtering a list without mutating it,
+and finding a maximum with its index.
+
+Same engine as the IB paper: `g9/template.html` plus `g9/questions.source.js`
+build `g9/index.html` via `node g9/build.js`, which shuffles every
+multiple-choice option. `node g9/validate.js` checks the paper totals 100, that
+reference solutions pass, that starters do not, and that six plausible wrong
+solutions are each caught.
+
+### Marking
+
+```sh
+node quiz/mark-g9.js <resultCode>
+```
+
+Result codes start `G1:`. Reports on attempted work only.
+
+### Two defects this paper's engine fixed
+
+- **Starter code scored marks.** Returning the supplied stub `{}` satisfied the
+  "no records" and "all invalid" tests of an earlier question, earning 5 of 12
+  marks for writing nothing. Code identical to the starter now scores zero.
+- **Nothing checked that an input list was left unmodified**, although the
+  question demanded it. The harness now deep-copies arguments before the call
+  and fails any test flagged `immutable` if they come back changed.

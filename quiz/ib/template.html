@@ -236,7 +236,7 @@ var $ = function(id){ return document.getElementById(id); };
 var S = null, pyodide = null, pyLoading = null, tick = null, toastTimer = null;
 
 var HARNESS = [
-"import sys, builtins, io, traceback",
+"import sys, builtins, io, traceback, copy",
 "",
 "def _runfn(user_code, fn_name, calls):",
 "    out = io.StringIO(); real_out = sys.stdout; sys.stdout = out",
@@ -258,11 +258,12 @@ var HARNESS = [
 "                steps[0] += 1",
 "                if steps[0] > 300000: raise RuntimeError('ran too long (endless loop?)')",
 "                return _trace",
+"            before = copy.deepcopy(args)",
 "            try:",
 "                sys.settrace(_trace)",
 "                val = fn(*args)",
 "                sys.settrace(None)",
-"                results.append({'ok': True, 'value': repr(val)})",
+"                results.append({'ok': True, 'value': repr(val), 'mutated': args != before})",
 "            except Exception as e:",
 "                sys.settrace(None)",
 "                results.append({'ok': False, 'error': type(e).__name__ + ': ' + str(e)})",
@@ -280,9 +281,10 @@ var HARNESS = [
 "        return len(a) == len(b) and all(_same(x, y, tol) for x, y in zip(a, b))",
 "    return a == b",
 "",
-"def _check(user_code, fn_name, calls_json, expects_json, tols_json):",
+"def _check(user_code, fn_name, calls_json, expects_json, tols_json, immut_json='[]'):",
 "    import json",
 "    calls = json.loads(calls_json); expects = json.loads(expects_json); tols = json.loads(tols_json)",
+"    immut = json.loads(immut_json)",
 "    r = _runfn(user_code, fn_name, calls)",
 "    if r['fatal']: return r",
 "    marks = []",
@@ -290,7 +292,9 @@ var HARNESS = [
 "        if not res['ok']: marks.append(False); continue",
 "        try: val = eval(res['value'])",
 "        except Exception: marks.append(False); continue",
-"        marks.append(_same(val, expects[i], tols[i]))",
+"        ok = _same(val, expects[i], tols[i])",
+"        if i < len(immut) and immut[i] and res.get('mutated'): ok = False",
+"        marks.append(ok)",
 "    r['passed'] = marks",
 "    return r",
 ""].join("\n");
@@ -486,8 +490,9 @@ function runCode(q, p, key, btn, out){
       var calls = p.tests.map(function(t){ return t.args; });
       var expects = p.tests.map(function(t){ return t.expect; });
       var tols = p.tests.map(function(t){ return t.tol || 0; });
+      var immut = p.tests.map(function(t){ return !!t.immutable; });
       var r = py.runPython("_check")(src, p.fn, JSON.stringify(calls), JSON.stringify(expects),
-                                    JSON.stringify(tols)).toJs({ dict_converter: Object.fromEntries });
+                                    JSON.stringify(tols), JSON.stringify(immut)).toJs({ dict_converter: Object.fromEntries });
       S.runs[key] = (S.runs[key] || 0) + 1; save();
       out.textContent = "";
       if (r.fatal){
@@ -587,7 +592,8 @@ function submit(){
         var r = py.runPython("_check")(S.ans[x.key] || p.starter, p.fn,
           JSON.stringify(p.tests.map(function(t){ return t.args; })),
           JSON.stringify(p.tests.map(function(t){ return t.expect; })),
-          JSON.stringify(p.tests.map(function(t){ return t.tol || 0; }))).toJs({ dict_converter: Object.fromEntries });
+          JSON.stringify(p.tests.map(function(t){ return t.tol || 0; })),
+          JSON.stringify(p.tests.map(function(t){ return !!t.immutable; }))).toJs({ dict_converter: Object.fromEntries });
         x.result = r.fatal ? { fatal: r.fatal, passed: [] } : { fatal: "", passed: r.passed };
       }catch(e){ x.result = { fatal: String(e), passed: [] }; }
     });

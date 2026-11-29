@@ -1,4 +1,4 @@
-import sys, builtins, io, traceback, json, math
+import sys, builtins, io, traceback, json, math, copy
 
 def _runfn(user_code, fn_name, calls):
     """exec the student's code, then call fn_name with each argument list."""
@@ -21,11 +21,12 @@ def _runfn(user_code, fn_name, calls):
                 steps[0] += 1
                 if steps[0] > 300000: raise RuntimeError("ran too long (endless loop?)")
                 return _trace
+            before = copy.deepcopy(args)
             try:
                 sys.settrace(_trace)
                 val = fn(*args)
                 sys.settrace(None)
-                results.append({"ok": True, "value": val})
+                results.append({"ok": True, "value": val, "mutated": args != before})
             except Exception as e:
                 sys.settrace(None)
                 results.append({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
