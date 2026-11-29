@@ -612,7 +612,10 @@ function finishUp(pyOk){
       var res = x.result || { fatal: "not run", passed: [] };
       var n = (res.passed || []).filter(Boolean).length, tot = p.tests.length;
       row.testsPassed = n; row.testsTotal = tot; row.fatal = res.fatal;
-      row.awarded = res.fatal ? 0 : Math.round(p.marks * n / tot);
+      // An untouched starter scores nothing, even where a stub return happens to
+      // satisfy an edge-case test (e.g. "no records" legitimately returns {}).
+      row.stub = String(given || "").replace(/\s/g, "") === String(p.starter).replace(/\s/g, "");
+      row.awarded = (res.fatal || row.stub) ? 0 : Math.round(p.marks * n / tot);
       row.labels = p.tests.map(function(t){ return t.label; });
       autoGot += row.awarded;
     } else {

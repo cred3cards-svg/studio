@@ -17,8 +17,12 @@ try {
 const r = JSON.parse(json);
 
 const blank = x => {
-  if (x.type === 'code') return !!x.fatal && /not run/i.test(x.fatal) ? true
-    : !String(x.given || '').replace(/\s/g, '').replace(/#Yourcodehere/i, '').replace(/def\w+\([^)]*\):/, '').replace(/return(\{\}|0)/, '').length;
+  if (x.type === 'code'){
+    if (x.stub) return true;
+    const body = String(x.given || '').replace(/\s/g, '')
+      .replace(/#Yourcodehere/i, '').replace(/def\w+\([^)]*\):/, '').replace(/return(\{\}|0)/, '');
+    return !body.length;
+  }
   if (x.type === 'mcq') return x.given === null || x.given === undefined || x.given === '';
   return !String(x.given || '').trim().length;
 };
@@ -53,7 +57,8 @@ if (objAtt.length){
   objAtt.forEach(x => {
     const id = `Q${x.q}${x.part ? '(' + x.part + ')' : ''}`;
     if (x.type === 'code'){
-      const tag = x.fatal ? `DID NOT RUN — ${x.fatal}` : `${x.testsPassed}/${x.testsTotal} tests passed`;
+      const tag = x.stub ? 'left as the starter code — no marks'
+        : x.fatal ? `DID NOT RUN — ${x.fatal}` : `${x.testsPassed}/${x.testsTotal} tests passed`;
       console.log(`  ${id.padEnd(8)} ${String(x.awarded).padStart(2)}/${x.marks}   ${tag}`);
       if (!x.fatal && x.testsPassed < x.testsTotal)
         x.labels.forEach((l, i) => { if (i >= x.testsPassed) console.log(`           · still failing: ${l}`); });
