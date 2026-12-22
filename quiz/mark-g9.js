@@ -40,7 +40,10 @@ const when = r.end ? new Date(r.end).toISOString().replace('T', ' ').slice(0, 16
 const pct = objMax ? Math.round(objGot / objMax * 100) : null;
 
 console.log(`${r.name} — ${r.paper}`);
-console.log(`Submitted ${when} · about ${r.mins} min · ${r.pastes} paste attempt(s)`);
+const span = r.mins > 600
+  ? `spent over ${Math.round(r.mins/1440)} day(s) of wall-clock — the paper was left open between sittings, so this is NOT time on task`
+  : `about ${r.mins} min`;
+console.log(`Submitted ${when} · ${span} · ${r.pastes} paste attempt(s)`);
 if (!r.pyOk) console.log('NOTE: Python did not load on his device, so programming answers were not auto-checked.');
 console.log('');
 console.log(`PARTIAL PAPER — reporting on what he attempted, not out of ${r.autoMax + r.examinerMax}.`);
