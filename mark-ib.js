@@ -15,6 +15,12 @@ try {
   else json = Buffer.from(raw, 'base64').toString('utf8');
 } catch (e) { console.error('That is not an IB paper result code (those start I1: or I0:).'); process.exit(1); }
 const r = JSON.parse(json);
+const plain = s => String(s)
+  .replace(/<[^>]+>/g, '')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+  .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ')
+  .replace(/&middot;/g, '·').replace(/&mdash;/g, '—').replace(/\s+/g, ' ').trim();
+
 
 const blank = x => {
   if (x.type === 'code'){
@@ -40,7 +46,10 @@ const when = r.end ? new Date(r.end).toISOString().replace('T', ' ').slice(0, 16
 const pct = objMax ? Math.round(objGot / objMax * 100) : null;
 
 console.log(`${r.name} — ${r.paper}`);
-console.log(`Submitted ${when} · about ${r.mins} min · ${r.pastes} paste attempt(s)`);
+const span = r.mins > 600
+  ? `spent over ${Math.round(r.mins/1440)} day(s) of wall-clock — the paper was left open between sittings, so this is NOT time on task`
+  : `about ${r.mins} min`;
+console.log(`Submitted ${when} · ${span} · ${r.pastes} paste attempt(s)`);
 if (!r.pyOk) console.log('NOTE: Python did not load on his device, so programming answers were not auto-checked.');
 console.log('');
 console.log(`PARTIAL PAPER — reporting on what he attempted, not out of ${r.autoMax + r.examinerMax}.`);
@@ -65,7 +74,7 @@ if (objAtt.length){
     } else {
       const ok = x.awarded === x.marks;
       console.log(`  ${id.padEnd(8)} ${String(x.awarded).padStart(2)}/${x.marks}   ${ok ? 'correct'
-        : `he put "${String(x.given).slice(0, 30)}" — correct answer: ${x.correct}`}`);
+        : `he put "${String(x.given).slice(0, 30)}" — correct answer: ${plain(x.correct)}`}`);
     }
   });
   const dropped = objAtt.filter(x => x.awarded < x.marks).map(x => `Q${x.q}${x.part ? '(' + x.part + ')' : ''}`);
@@ -84,7 +93,7 @@ if (wriAtt.length){
   wriAtt.forEach(x => {
     const id = `Q${x.q}${x.part ? '(' + x.part + ')' : ''}`;
     console.log(`\n### ${id}  [${x.marks} marks]   ${x.words} words`);
-    if (x.question) console.log(`Question: ${String(x.question).replace(/<[^>]+>/g, '')}`);
+    if (x.question) console.log(`Question: ${plain(x.question)}`);
     console.log('\nHIS ANSWER:');
     console.log(x.given.trim().replace(/^/gm, '  '));
     console.log('\nMARKSCHEME:');

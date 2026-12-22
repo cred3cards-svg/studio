@@ -275,3 +275,44 @@ Result codes start `G1:`. Reports on attempted work only.
 - **Nothing checked that an input list was left unmodified**, although the
   question demanded it. The harness now deep-copies arguments before the call
   and fails any test flagged `immutable` if they come back changed.
+
+---
+
+## Targeted retest
+
+A 50-mark paper built from Riyanssh's own dropped marks on the Grade 9 midterm,
+rather than from the syllabus. Fresh questions, same skills.
+
+| | |
+|---|---|
+| **Retest** | https://cred3cards-svg.github.io/studio/retest/ |
+
+| Section | Why it is here | Marks |
+|---|---|---|
+| A — Arrays and lists | The 25 marks he left blank | 20 |
+| B — Precedence, strings, tracing | The three places he dropped marks | 14 |
+| C — Validation and answering in full | The and/or rule, plus two 4-mark written answers | 16 |
+
+42 marks auto-marked, 8 examiner-marked. Suggested time 50 minutes.
+
+Each question re-tests a specific failure from his script:
+
+- **Q3** `above_average` requires a new list, order preserved, and the caller's
+  list untouched — catching the mutation habit, a `>=` boundary slip and sorting.
+- **Q4** `student_totals` is a 2D list, the topic he never reached, and catches an
+  accumulator reset in the wrong block.
+- **Q5(c)** is `3 ** 2 ** 2`; he answered the equivalent midterm part as `(2**3)**2`.
+- **Q6(b)** is a slice with an exclusive end; he over-read one by a character.
+- **Q8 and Q9** are the `and`/`or` range rule from both directions: pick the right
+  condition, then say what a broken one actually accepts.
+- **Q10** is the validation-vs-verification question he scored 3/4 on by omitting
+  an example. Its markscheme says so.
+- **Q11** is the arrays-vs-variables question he never reached.
+
+### Marking
+
+```sh
+node quiz/mark-rt.js <resultCode>
+```
+
+Result codes start `R1:`. Reports on attempted work only.
