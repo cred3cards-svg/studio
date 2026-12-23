@@ -21,7 +21,7 @@ fs.writeFileSync('rt-built.json', JSON.stringify(paper));
 const KEY="rk-retest-1";
 const b=Buffer.from(JSON.stringify(paper),'utf8'), o=Buffer.alloc(b.length);
 for(let i=0;i<b.length;i++) o[i]=b[i]^KEY.charCodeAt(i%KEY.length);
-const t=fs.readFileSync('rt-template2.html','utf8');
+const t=fs.readFileSync('template.html','utf8');
 if(!t.includes('__BANK__')) throw new Error('placeholder missing');
 fs.writeFileSync('rt-index.html', t.split('__BANK__').join(o.toString('base64')));
 const out=fs.readFileSync('rt-index.html','utf8');

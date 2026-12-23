@@ -629,6 +629,9 @@ function finishUp(pyOk){
       row.awarded = markPart(p, given);
       row.correct = p.type === "mcq" ? p.options[p.answer]
                   : p.type === "numeric" ? String(p.answer) : p.accept[0];
+      // record the option he actually picked, so a report never shows a bare index
+      if (p.type === "mcq" && given !== "" && given !== null && given !== undefined)
+        row.givenText = p.options[given];
       row.question = p.q;
       autoGot += row.awarded;
     }

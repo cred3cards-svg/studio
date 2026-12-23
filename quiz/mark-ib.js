@@ -74,7 +74,7 @@ if (objAtt.length){
     } else {
       const ok = x.awarded === x.marks;
       console.log(`  ${id.padEnd(8)} ${String(x.awarded).padStart(2)}/${x.marks}   ${ok ? 'correct'
-        : `he put "${String(x.given).slice(0, 30)}" — correct answer: ${plain(x.correct)}`}`);
+        : `he put "${plain(x.givenText !== undefined ? x.givenText : x.given).slice(0, 46)}" — correct answer: ${plain(x.correct)}`}`);
     }
   });
   const dropped = objAtt.filter(x => x.awarded < x.marks).map(x => `Q${x.q}${x.part ? '(' + x.part + ')' : ''}`);
